@@ -1,52 +1,126 @@
-# EUREKA! 💡 — Projeto Integrador / ODS 4
+# Eureka! — aplicativo conectado ao MySQL
 
-Aplicativo de dúvidas e respostas para estudantes, feito em **React Native + Expo Router + TypeScript**. Evolução do antigo MoneyWay: as telas foram reconstruídas para a proposta educativa, mantendo a base de navegação, organização TSX e técnicas do professor.
+Projeto Integrador / ODS 4 — Educação de qualidade. Frontend em **React Native + Expo + TypeScript**, backend em **Node.js + Express**, banco **MySQL**.
 
-## Rodar no seu PC
+## O que já está conectado
 
-1. Abra a pasta **Eureka** no VS Code.
-2. Instale Node.js caso não tenha.
-3. No terminal, execute `npm install` (primeira vez).
-4. Execute `npx expo start`.
-5. Aperte `w` para abrir no navegador ou use o QR Code do Expo Go no celular.
+- Cadastro de usuários com e-mail e senha (senha armazenada com bcrypt)
+- Login autenticado por token JWT
+- Feed/busca de perguntas compartilhadas (lidas do MySQL)
+- Publicação de perguntas com identificação do usuário
+- Respostas, curtidas e seleção da melhor resposta
+- Perguntas salvas por usuário
+- Ranking calculado a partir das contribuições reais
+- Perfil com quantidade de perguntas/respostas/soluções
 
-## Telas incluídas
+O React Native **não** acessa diretamente o MySQL: ele fala com a API HTTP, que executa consultas SQL. Nunca coloque senha do banco no app.
 
-- Abertura com identidade própria
-- Entrada e cadastro de perfil de teste
-- Feed com filtros por disciplina
-- Busca de perguntas e assuntos
-- Formulário para publicar dúvidas
-- Tela individual com respostas, curtidas e seleção da melhor resposta pelo autor
-- Ranking e pontuação XP
-- Perfil e histórico de perguntas
-- Perguntas salvas + Modo Revisão
+## Passo 1 — Instalar e iniciar o MySQL
 
-## Como testar
+Inicie o serviço MySQL (por exemplo, no XAMPP, MySQL Workbench ou uma instalação local). Abra o **phpMyAdmin** ou o Workbench e execute o arquivo **`backend/schema.sql`** inteiro. Ele cria o banco `usuario` e todas as tabelas necessárias sem apagar as linhas já cadastradas na versão original. Se você já executou `projetoBanco.sql`, não precisa executá-lo novamente.
 
-1. Toque em **Começar agora** e escreva seu nome.
-2. No **Início**, filtre as disciplinas e toque em uma pergunta.
-3. Publique uma resposta em pergunta de outro estudante. Ela aparecerá no histórico e somará XP.
-4. Abra **Perguntar**, publique uma pergunta e visualize sua página.
-5. Para testar **Marcar solução**, crie uma pergunta com um nome, saia e entre com outro nome para respondê-la; depois retorne ao primeiro nome e marque uma resposta. A verificação é ilustrativa, não autenticação segura.
-6. Salve perguntas pelo ícone e abra **Perfil → Minhas perguntas salvas**.
+**Importante:** o `projetoBanco-original.sql` que você enviou usa a senha literal `1234` para um usuário de exemplo. Essa senha **não** é válida no login novo, que exige hash bcrypt. Crie um usuário novo pela tela de cadastro. Não use a conta fictícia como conta real.
 
-## IMPORTANTE — Limitações do protótipo
+## Passo 2 — Iniciar o backend (API)
 
-Esta versão é um **protótipo funcional para demonstração escolar**, não uma rede social pública com login real. Os nomes, respostas e notas do ranking inicial são fictícios. Não existe autenticação por senha e nenhum backend compartilhado foi configurado. Os dados são mantidos com React Context e `useState`; no **navegador**, tentamos persistir com `localStorage` entre recarregamentos; no **celular**, os dados criados ficam apenas durante a sessão atual. Pessoas em aparelhos diferentes não enxergam suas publicações umas das outras.
+No VS Code, abra um terminal na pasta `backend` e execute:
 
-**Antes de colocar alunos reais usando o app** será necessário implementar login seguro, banco de dados compartilhado, validação de dados e moderação/denúncias.
+```bash
+cd backend
+npm install
+```
 
-## ODS relacionada
+Copie o arquivo **`backend/.env.example`** para **`backend/.env`**. Abra `.env` e configure:
 
-**ODS 4 — Educação de qualidade**: aprendizagem colaborativa, auxílio mútuo, inclusão no acesso a respostas e revisão de conteúdos. Métricas para apresentar à banca: quantidade de perguntas, número de respostas, dúvidas solucionadas e participação em testes.
+```dotenv
+PORT=3001
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=usuario
+JWT_SECRET=UMA_CHAVE_ALEATORIA_COM_MAIS_DE_24_CARACTERES
+```
 
-## Organização
+No XAMPP, é comum o usuário ser `root` e a senha estar vazia em ambiente local. Use os dados do **seu** MySQL. Gere uma chave JWT difícil de adivinhar (a de exemplo acima não deve ser usada em produção).
 
-- `app/(tabs)/` — abertura e perfis de demonstração
-- `app/(tabs)/principal/` — páginas internas do Eureka
-- `components/` — card, navegação inferior, cabeçalho e layout compartilhados
-- `context/EurekaContext.tsx` — estado, dados de demonstração e ações
-- `theme/cores.ts` — paleta verde e azul-escuro
+Depois rode:
 
-O projeto pode ser executado sem API externa ou chave de acesso. Não inclua senhas ou dados reais nos testes.
+```bash
+npm start
+```
+
+Com tudo certo, abra **http://localhost:3001/api/health** no navegador. A API deve retornar `{"ok":true,"servico":"Eureka API"}`.
+
+## Passo 3 — Configurar o app
+
+Abra **outro terminal** na pasta raiz (a que contém `package.json`). Copie `.env.example` para `.env` e edite a URL da API.
+
+**Para testar no navegador do mesmo computador:**
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://localhost:3001
+```
+
+**Para testar pelo celular (Expo Go):** o IP precisa ser o **IP local do computador**, não `localhost`:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://192.168.1.50:3001
+```
+
+Esse `192.168.1.50` é só um **exemplo**. Descubra o IP correto pelo comando `ipconfig` (Windows) e procure o endereço IPv4. Computador e celular devem estar na mesma rede Wi-Fi; permita a porta `3001` no firewall, se necessário. Em um emulador Android, geralmente use `http://10.0.2.2:3001`.
+
+Instale as dependências e inicie:
+
+```bash
+npm install
+npx expo start -c
+```
+
+Pressione `w` para web ou leia o QR code do Expo Go para celular. **Mantenha os dois terminais abertos**: backend (`npm start`) e Expo (`npx expo start -c`). Se alterar o `.env` do Expo, reinicie o Expo.
+
+## Passo 4 — Testar de ponta a ponta
+
+1. Abra Eureka e cadastre uma conta nova (nome, e-mail e senha com 8+ caracteres).
+2. Publique uma pergunta. Verifique se ela aparece na tabela `perguntas` do MySQL.
+3. Entre em outro dispositivo ou janela anônima, crie outra conta e abra a pergunta.
+4. Responda à pergunta; volte à conta que publicou e marque a melhor resposta.
+5. Teste salvar, curtir e ranking. Os dados devem aparecer para outras contas e sobreviver ao reinício da API.
+
+## API incluída
+
+| Método | Caminho | Função |
+|---|---|---|
+| GET | `/api/health` | Verifica conexão com MySQL |
+| POST | `/api/auth/register` | Cadastrar usuário |
+| POST | `/api/auth/login` | Entrar |
+| GET | `/api/perguntas` | Listar perguntas e respostas |
+| POST | `/api/perguntas` | Publicar pergunta |
+| POST | `/api/perguntas/:id/respostas` | Responder |
+| PATCH | `/api/perguntas/:id/respostas/:respostaId/melhor` | Escolher solução |
+| POST | `/api/respostas/:id/curtir` | Curtir/descurtir |
+| GET | `/api/me/salvos` | Listar IDs de perguntas salvas |
+| POST | `/api/perguntas/:id/salvar` | Salvar/remover dos salvos |
+| GET | `/api/ranking` | Ranking da comunidade |
+
+As rotas que alteram dados, exceto cadastro/login, exigem o token JWT do usuário.
+
+## Observações de segurança e limitações
+
+- A API usa consultas parametrizadas contra SQL injection e bcrypt para senhas. A chave JWT e a senha MySQL ficam **somente no backend**.
+- Esta configuração é para **testes em rede local**. Antes de usar na internet, configure HTTPS, CORS restritivo, rate limits, proteção antifraude, moderação/denúncia e hospedagem da API e do MySQL.
+- Na versão web, a sessão JWT é mantida no armazenamento do navegador. No Expo Go nativo, **a sessão não é preservada após fechar/reiniciar o aplicativo**; basta entrar novamente. Para uma versão final, implemente armazenamento seguro de credenciais/sessão.
+- A listagem de perguntas está limitada às 500 mais recentes. Se necessário, implemente paginação posteriormente.
+- Como o banco original não tinha respostas/curtidas/salvos, essas tabelas são criadas pelo `backend/schema.sql`.
+- **Não envie** os arquivos `.env`, senhas reais ou o conteúdo de `node_modules` para o GitHub.
+
+## Estrutura
+
+- `app/(tabs)/` — login, cadastro, feed e telas
+- `context/EurekaContext.tsx` — estado + ações que chamam a API
+- `services/api.ts` — cliente HTTP do Eureka
+- `backend/server.js` — API Express + queries parametrizadas
+- `backend/schema.sql` — esquema completo do MySQL
+- `backend/.env.example` — modelo das credenciais da API
+- `.env.example` — modelo de endereço de API para Expo
+- `projetoBanco-original.sql` — SQL original anexado (apenas referência)

@@ -8,25 +8,28 @@ import { Marca, comuns } from '../../components/TelaEureka';
 import { useEureka } from '../../context/EurekaContext';
 
 export default function Login() {
-  const [nome,setNome] = useState('');
+  const [senha,setSenha] = useState('');
   const [email,setEmail] = useState('');
-  const [erro,setErro] = useState('');
-  const {entrar, usuario} = useEureka();
+  const [erro,setErro] = useState('');const [enviando,setEnviando]=useState(false);
+  const {login, usuario} = useEureka();
   const router = useRouter();
-  function continuar() {
-    if(nome.trim().length < 2) {setErro('Digite um nome com pelo menos 2 letras.');return;}
-    setErro(''); entrar(nome,email); router.replace('/(tabs)/principal');
+  async function continuar() {
+    if(!email.trim() || !senha) {setErro('Informe seu e-mail e senha.');return;}
+    setEnviando(true);setErro('');
+    try {await login(email,senha);router.replace('/(tabs)/principal');}
+    catch(e) {setErro(e instanceof Error?e.message:'Não foi possível entrar.');}
+    finally {setEnviando(false);}
   }
   return <SafeAreaView style={styles.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
     <TouchableOpacity onPress={()=>router.replace('/(tabs)/abertura')} style={styles.voltar}><Ionicons name="arrow-back" size={23} color={cores.navy}/></TouchableOpacity>
-    <View style={styles.meio}><Marca/><Text style={styles.titulo}>Bom ter você por aqui!</Text><Text style={styles.subtitulo}>Como devemos te chamar no Eureka?</Text>
-      <View style={styles.card}><Text style={styles.label}>Seu nome</Text><TextInput autoCapitalize="words" placeholder="Ex.: Ana, Lucas, Marina..." placeholderTextColor="#97A5B0" style={comuns.campo} value={nome} onChangeText={setNome} />
-        <Text style={[styles.label,{marginTop:13}]}>E-mail <Text style={styles.opcional}>(opcional na demonstração)</Text></Text><TextInput placeholder="voce@exemplo.com" keyboardType="email-address" autoCapitalize="none" placeholderTextColor="#97A5B0" value={email} onChangeText={setEmail} style={comuns.campo}/>
+    <View style={styles.meio}><Marca/><Text style={styles.titulo}>Bom ter você por aqui!</Text><Text style={styles.subtitulo}>Entre com seu e-mail e sua senha.</Text>
+      <View style={styles.card}><Text style={styles.label}>E-mail</Text><TextInput autoCapitalize="none" keyboardType="email-address" placeholder="voce@exemplo.com" placeholderTextColor="#97A5B0" style={comuns.campo} value={email} onChangeText={setEmail} />
+        <Text style={[styles.label,{marginTop:13}]}>Senha</Text><TextInput placeholder="Sua senha" secureTextEntry placeholderTextColor="#97A5B0" value={senha} onChangeText={setSenha} style={comuns.campo}/>
         {!!erro && <Text style={styles.erro}>{erro}</Text>}
-        <TouchableOpacity style={[comuns.botao,{marginTop:20}]} onPress={continuar}><Text style={comuns.botaoTexto}>Entrar no Eureka!</Text><Ionicons name="arrow-forward" size={18} color={cores.branco}/></TouchableOpacity>
-        <Text style={styles.aviso}>Versão demonstrativa: não há autenticação por senha nem contas reais. Seus dados de teste ficam apenas neste dispositivo/sessão.</Text>
+        <TouchableOpacity style={[comuns.botao,{marginTop:20}]} disabled={enviando} onPress={continuar}><Text style={comuns.botaoTexto}>{enviando?'Entrando...':'Entrar no Eureka!'}</Text><Ionicons name="arrow-forward" size={18} color={cores.branco}/></TouchableOpacity>
+        <Text style={styles.aviso}>Sua conta é autenticada na API e os dados das perguntas ficam no MySQL.</Text>
       </View>
-      <TouchableOpacity onPress={()=>router.push('/(tabs)/cadastro')}><Text style={styles.link}>Quer conhecer a plataforma? <Text style={{fontWeight:'900',color:cores.verdeEscuro}}>Criar perfil de teste</Text></Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>router.push('/(tabs)/cadastro')}><Text style={styles.link}>Quer conhecer a plataforma? <Text style={{fontWeight:'900',color:cores.verdeEscuro}}>Criar conta</Text></Text></TouchableOpacity>
       {usuario && <TouchableOpacity style={{marginTop:15}} onPress={()=>router.replace('/(tabs)/principal')}><Text style={styles.link}>Continuar como {usuario.nome} →</Text></TouchableOpacity>}
     </View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
