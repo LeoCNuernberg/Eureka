@@ -62,3 +62,30 @@ CREATE TABLE IF NOT EXISTS salvos (
  FOREIGN KEY(usuario_id) REFERENCES usuarios(id),
  FOREIGN KEY(pergunta_id) REFERENCES perguntas(id) ON DELETE CASCADE
 );
+
+-- Foto salva permanentemente no MySQL e associada a cada usuário.
+-- O backend também cria esta tabela automaticamente ao iniciar.
+CREATE TABLE IF NOT EXISTS fotos_perfil (
+ usuario_id INT NOT NULL PRIMARY KEY,
+ imagem MEDIUMBLOB NOT NULL,
+ mime VARCHAR(20) NOT NULL,
+ versao VARCHAR(36) NOT NULL,
+ FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+-- A API cria esta tabela automaticamente ao iniciar, sem apagar o banco atual.
+CREATE TABLE IF NOT EXISTS notificacoes (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ usuario_id INT NOT NULL,
+ ator_id INT NOT NULL,
+ pergunta_id INT NOT NULL,
+ resposta_id INT DEFAULT NULL,
+ tipo VARCHAR(24) NOT NULL,
+ lida BOOLEAN NOT NULL DEFAULT FALSE,
+ criada_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX idx_notificacoes_usuario (usuario_id,lida,criada_em),
+ INDEX idx_notificacoes_pergunta (pergunta_id),
+ INDEX idx_notificacoes_resposta (resposta_id),
+ FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+ FOREIGN KEY (ator_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);

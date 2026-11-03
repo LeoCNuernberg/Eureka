@@ -20,3 +20,9 @@ export async function api<T>(rota: string, opcoes: RequestInit = {}, token?: str
   if (!resposta.ok) throw new Error(dados.erro || `Erro do servidor (${resposta.status}).`);
   return dados as T;
 }
+
+// Constrói a URL da foto servida pela API, inclusive no Expo Go com IP local.
+export function imagemUrl(caminho?: string | null): string | null {
+  if (!caminho) return null;
+  return caminho.startsWith('/') ? `${BASE_URL}${caminho}` : caminho;
+}

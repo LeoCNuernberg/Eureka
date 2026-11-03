@@ -22,7 +22,7 @@ export default function MenuInferior() {
           const ativo = item.rota === '/(tabs)/principal' ? pathname === '/principal' || pathname === '/principal/' : pathname.endsWith(item.rota.split('/').pop() || '');
           return (
             <TouchableOpacity key={item.titulo} accessibilityRole="button" accessibilityLabel={item.titulo} style={styles.item} onPress={() => router.replace(item.rota as any)}>
-              <Ionicons name={ativo ? item.ativo : item.icone} size={item.titulo === 'Perguntar' ? 29 : 23} color={ativo || item.titulo === 'Perguntar' ? cores.verdeEscuro : cores.secundario} />
+              <Ionicons name={ativo ? item.ativo : item.icone} size={item.titulo === 'Perguntar' ? 29 : 23} color={ativo ? cores.azul : cores.secundario} />
               <Text style={[styles.texto, ativo && styles.ativo]}>{item.titulo}</Text>
             </TouchableOpacity>
           );
@@ -32,9 +32,9 @@ export default function MenuInferior() {
   );
 }
 const styles = StyleSheet.create({
-  fundo: { backgroundColor: cores.branco, borderTopColor: cores.borda, borderTopWidth: 1, alignItems: 'center' },
+  fundo: { backgroundColor: cores.branco, alignItems: 'center' },
   menu: { width: '100%', maxWidth: 900, flexDirection: 'row', paddingVertical: 9, paddingHorizontal: 5 },
   item: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 3 },
   texto: { fontSize: 10, fontWeight: '600', color: cores.secundario },
-  ativo: { color: cores.verdeEscuro, fontWeight: '800' },
+  ativo: { color: cores.azul, fontWeight: '800' },
 });
