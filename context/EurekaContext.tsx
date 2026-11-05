@@ -26,6 +26,8 @@ type EurekaContextType = {
   sair:()=>void;
   salvarFoto:(base64:string)=>Promise<void>;
   removerFoto:()=>Promise<void>;
+  editarPerfil:(nome:string,email:string,senhaAtual:string,senhaNova?:string)=>Promise<void>;
+  excluirConta:(senhaAtual:string)=>Promise<void>;
   recarregar:()=>Promise<void>;
   publicar:(titulo:string,descricao:string,materia:string)=>Promise<string>;
   responder:(id:string,texto:string)=>Promise<void>;
@@ -164,6 +166,27 @@ export function EurekaProvider({children}:{children:React.ReactNode}) {
     })));
     setRanking(atual=>atual.map(p=>p.id===usuario?.id ? {...p,fotoPerfil:null}:p));
   }
+  async function editarPerfil(nome:string,email:string,senhaAtual:string,senhaNova?:string) {
+    if(!token)throw new Error('Entre na sua conta para editar o perfil.');
+    const atualizado=await api<Usuario>('/me',{
+      method:'PATCH',body:JSON.stringify({nome,email,senhaAtual,senhaNova:senhaNova || undefined}),
+    },token);
+    setSessao(anterior=>anterior?.token===token ? {...anterior,usuario:atualizado}:anterior);
+    // Nome atualizado aparece também nas perguntas, respostas e ranking.
+    setPerguntas(atual=>atual.map(p=>({
+      ...p,autor:p.autorId===atualizado.id?atualizado.nome:p.autor,
+      respostas:p.respostas.map(r=>r.autorId===atualizado.id?{...r,autor:atualizado.nome}:r),
+    })));
+    setRanking(atual=>atual.map(p=>p.id===atualizado.id?{...p,nome:atualizado.nome}:p));
+  }
+  async function excluirConta(senhaAtual:string) {
+    if(!token)throw new Error('Entre na sua conta para excluir o perfil.');
+    await api('/me',{method:'DELETE',body:JSON.stringify({senhaAtual})},token);
+    setSessao(null);setSalvos([]);setNotificacoes([]);
+    // Não reutilizar dados da conta excluída; carrega o feed público atualizado.
+    setPerguntas([]);setRanking([]);
+    try {await recarregar();} catch { /* conta já foi excluída com sucesso */ }
+  }
   async function cadastrar(nome:string,email:string,senha:string) {
     const dados=await api<Autenticacao>('/auth/register',{
       method:'POST',body:JSON.stringify({nome,email,senha}),
@@ -253,7 +276,7 @@ export function EurekaProvider({children}:{children:React.ReactNode}) {
   const solucoes=perguntas.reduce((n,p)=>n+p.respostas.filter(r=>r.autorId===usuario?.id&&r.melhor).length,0);
   const pontos=respostasEnviadas*2+solucoes*10;
   const naoLidas=notificacoes.filter(n=>!n.lida).length;
-  const value:EurekaContextType={usuario,perguntas,salvos,notificacoes,naoLidas,recarregarNotificacoes,marcarNotificacaoLida,marcarTodasLidas,ranking,carregando,erroConexao,cadastrar,login,sair,salvarFoto,removerFoto,recarregar,publicar,responder,editarPergunta,editarResposta,melhorResposta,removerMelhorResposta,excluirPergunta,excluirResposta,curtir,salvar,pontos,respostasEnviadas,solucoes};
+  const value:EurekaContextType={usuario,perguntas,salvos,notificacoes,naoLidas,recarregarNotificacoes,marcarNotificacaoLida,marcarTodasLidas,ranking,carregando,erroConexao,cadastrar,login,sair,salvarFoto,removerFoto,editarPerfil,excluirConta,recarregar,publicar,responder,editarPergunta,editarResposta,melhorResposta,removerMelhorResposta,excluirPergunta,excluirResposta,curtir,salvar,pontos,respostasEnviadas,solucoes};
   return <EurekaContext.Provider value={value}>{children}</EurekaContext.Provider>;
 }
 export function useEureka() {

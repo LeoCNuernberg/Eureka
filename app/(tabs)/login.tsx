@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { cores } from '../../theme/cores';
 import { Marca, comuns } from '../../components/TelaEureka';
 import { useEureka } from '../../context/EurekaContext';
+import CampoSenha from '../../components/CampoSenha';
 
 export default function Login() {
   const [senha,setSenha] = useState('');
@@ -24,7 +25,7 @@ export default function Login() {
     <TouchableOpacity onPress={()=>router.replace('/(tabs)/abertura')} style={styles.voltar}><Ionicons name="arrow-back" size={23} color={cores.navy}/></TouchableOpacity>
     <View style={styles.meio}><Marca/>
       <View style={styles.card}><Text style={styles.label}>E-mail</Text><TextInput autoCapitalize="none" keyboardType="email-address" placeholder="voce@exemplo.com" placeholderTextColor="#97A5B0" style={comuns.campo} value={email} onChangeText={setEmail} />
-        <Text style={[styles.label,{marginTop:13}]}>Senha</Text><TextInput placeholder="Sua senha" secureTextEntry placeholderTextColor="#97A5B0" value={senha} onChangeText={setSenha} style={comuns.campo}/>
+        <Text style={[styles.label,{marginTop:13}]}>Senha</Text><CampoSenha placeholder="Sua senha" value={senha} onChangeText={setSenha} textContentType="password" autoComplete="current-password"/>
         {!!erro && <Text style={styles.erro}>{erro}</Text>}
         <TouchableOpacity style={[comuns.botao,{marginTop:20}]} disabled={enviando} onPress={continuar}><Text style={comuns.botaoTexto}>{enviando?'Entrando...':'Entrar no Eureka!'}</Text><Ionicons name="arrow-forward" size={18} color={cores.branco}/></TouchableOpacity>
         <Text style={styles.aviso}>Sua conta é autenticada na API e os dados das perguntas ficam no MySQL.</Text>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEureka, materias } from '../../../context/EurekaContext';
@@ -10,7 +10,7 @@ import CardPergunta from '../../../components/CardPergunta';
 export default function Feed() {
   const router=useRouter(); const {perguntas, pontos, erroConexao, carregando, recarregar}=useEureka(); const [filtro,setFiltro]=useState('Todas');
   const filtradas=useMemo(()=>perguntas.filter(p=>filtro==='Todas' || p.materia===filtro),[filtro,perguntas]);
-  return <TelaEureka rolar={false}><FlatList keyboardShouldPersistTaps="handled" data={filtradas} keyExtractor={item=>item.id} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:25}} renderItem={({item})=><CardPergunta pergunta={item}/>} ListEmptyComponent={<View style={comuns.cartao}><Text style={comuns.texto}>Não há perguntas nessa matéria ainda. Que tal publicar a primeira?</Text></View>} ListHeaderComponent={<View>
+  return <TelaEureka rolar={false}><FlatList keyboardShouldPersistTaps="handled" data={filtradas} keyExtractor={item=>item.id} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:25,paddingRight:Platform.OS==='web'?14:0}} renderItem={({item})=><CardPergunta pergunta={item}/>} ListEmptyComponent={<View style={comuns.cartao}><Text style={comuns.texto}>Não há perguntas nessa matéria ainda. Que tal publicar a primeira?</Text></View>} ListHeaderComponent={<View>
     <Cabecalho/>{!!erroConexao&&<TouchableOpacity style={[comuns.cartao,{marginBottom:14}]} onPress={()=>{void recarregar().catch(()=>{});}}><Text style={{color:cores.vermelho}}>{erroConexao} Toque para tentar novamente.</Text></TouchableOpacity>}{carregando&&<Text style={{color:cores.secundario,marginBottom:10}}>Carregando perguntas do banco...</Text>}
     <TouchableOpacity style={styles.acaoPerguntar} onPress={()=>router.push('/(tabs)/principal/perguntar')}><View style={styles.acaoIcone}><Ionicons name="add" size={22} color={cores.branco}/></View><Text style={styles.acaoTexto}>Fazer pergunta</Text><Ionicons name="arrow-forward" size={18} color={cores.azulEscuro}/></TouchableOpacity>
     <View style={styles.linhaNumeros}><View style={styles.numero}><Ionicons name="chatbubbles-outline" size={21} color={cores.azulEscuro}/><Text style={styles.valor}>{perguntas.length}</Text><Text style={styles.numeroLegenda}>dúvidas</Text></View><View style={styles.numero}><Ionicons name="checkmark-circle-outline" size={21} color={cores.azul}/><Text style={styles.valor}>{perguntas.filter(p=>p.respostas.length>0).length}</Text><Text style={styles.numeroLegenda}>respondidas</Text></View><View style={styles.numero}><Ionicons name="flash-outline" size={21} color={cores.azul}/><Text style={styles.valor}>{pontos}</Text><Text style={styles.numeroLegendaXP}>seu XP</Text></View></View>

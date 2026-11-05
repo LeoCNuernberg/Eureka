@@ -154,3 +154,19 @@ As rotas que alteram dados, exceto cadastro/login, exigem o token JWT do usuári
 Não é necessário executar novos comandos SQL para essas funções: elas usam as tabelas que já existiam. **Reinicie a API** depois de substituir o arquivo `backend/server.js`, pois é ele quem executa as exclusões e remove a marcação de solução.
 
 Se estiver atualizando um projeto já configurado, copie apenas os cinco arquivos do pacote de alterações, preservando os seus arquivos `.env` e o banco MySQL. A pasta `components/AjustarFotoPerfil.tsx` é um arquivo novo; os outros quatro substituem os antigos.
+
+## Novidades — 05/11/2026
+
+- Olhinho nas senhas do login, cadastro e edição de perfil (mostrar/ocultar).
+- Em **Perfil → Editar meu perfil**, é possível atualizar nome, e-mail e senha. Confirmação da senha atual obrigatória em cada alteração; a nova senha é opcional.
+- Em **Editar meu perfil → Excluir conta**, há dupla confirmação visual e exigência da senha atual. A API remove as informações dependentes de forma transacional (perguntas, respostas, curtidas, salvos e notificações), sem recriar o banco.
+- A página inicial reserva espaço para a barra de rolagem na versão web, impedindo a sobreposição do ícone de notificações à direita.
+
+### Novas rotas da API
+
+| Método | Caminho | Função |
+|---|---|---|
+| PATCH | `/api/me` | Editar nome, e-mail e opcionalmente senha (exige senha atual) |
+| DELETE | `/api/me` | Excluir a própria conta e registros relacionados (exige senha atual) |
+
+Não é necessário importar outro SQL nem apagar dados. Reinicie a API depois de substituir os arquivos para disponibilizar as novas rotas.

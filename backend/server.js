@@ -34,8 +34,11 @@ function auth(req,res,next) {
   try {
     const payload = jwt.verify(token,process.env.JWT_SECRET,{algorithms:['HS256']});
     if (!isId(payload.sub)) throw Error('invalid subject');
-    req.usuarioId=Number(payload.sub); next();
+    req.usuarioId=Number(payload.sub);
   } catch { return mensagem(res,401,'Sessão inválida ou expirada. Entre novamente.'); }
+  pool.execute('SELECT id FROM usuarios WHERE id=? LIMIT 1',[req.usuarioId])
+    .then(([rows])=>rows.length ? next() : mensagem(res,401,'Conta não encontrada. Entre novamente.'))
+    .catch(next);
 }
 function tokenPara(id) {
   return jwt.sign({},process.env.JWT_SECRET,{subject:String(id),expiresIn:'7d',algorithm:'HS256'});
@@ -141,6 +144,65 @@ app.get('/api/me',auth,wrap(async(req,res)=>{
   const usuario=await buscarUsuario(req.usuarioId);
   if (!usuario) return mensagem(res,404,'Usuário não encontrado.');
   res.json(usuario);
+}));
+// Atualização protegida: nunca retorna a senha ou o hash ao aplicativo.
+app.patch('/api/me',auth,wrap(async(req,res)=>{
+  const nome=txt(req.body?.nome),email=txt(req.body?.email).toLowerCase();
+  const senhaAtual=req.body?.senhaAtual,senhaNova=req.body?.senhaNova;
+  if(nome.length<2 || nome.length>30) return mensagem(res,400,'O nome deve ter entre 2 e 30 caracteres.');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>100) return mensagem(res,400,'Informe um e-mail válido.');
+  if(typeof senhaAtual!=='string' || !senhaAtual) return mensagem(res,400,'Digite sua senha atual.');
+  if(senhaNova!==undefined && (typeof senhaNova!=='string' || senhaNova.length<8 || senhaNova.length>72))
+    return mensagem(res,400,'A nova senha deve ter entre 8 e 72 caracteres.');
+  const [rows]=await pool.execute('SELECT senha FROM usuarios WHERE id=? LIMIT 1',[req.usuarioId]);
+  const registro=rows[0];
+  if(!registro) return mensagem(res,401,'Conta não encontrada. Entre novamente.');
+  if(!registro.senha.startsWith('$2') || !(await bcrypt.compare(senhaAtual,registro.senha)))
+    return mensagem(res,401,'Senha atual incorreta.');
+  try {
+    if(senhaNova) {
+      const hash=await bcrypt.hash(senhaNova,12);
+      await pool.execute('UPDATE usuarios SET nome=?,email=?,senha=? WHERE id=?',[nome,email,hash,req.usuarioId]);
+    } else {
+      await pool.execute('UPDATE usuarios SET nome=?,email=? WHERE id=?',[nome,email,req.usuarioId]);
+    }
+  } catch(err) {
+    if(err.code==='ER_DUP_ENTRY') return mensagem(res,409,'Esse e-mail já está cadastrado.');
+    throw err;
+  }
+  res.json(await buscarUsuario(req.usuarioId));
+}));
+// Exclusão transacional: remove dependências mesmo em bancos antigos sem ON DELETE CASCADE.
+app.delete('/api/me',auth,wrap(async(req,res)=>{
+  const senhaAtual=req.body?.senhaAtual;
+  if(typeof senhaAtual!=='string' || !senhaAtual) return mensagem(res,400,'Digite sua senha atual para excluir a conta.');
+  const conn=await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows]=await conn.execute('SELECT senha FROM usuarios WHERE id=? FOR UPDATE',[req.usuarioId]);
+    if(!rows.length) {await conn.rollback();return mensagem(res,404,'Conta não encontrada.');}
+    if(!rows[0].senha.startsWith('$2') || !(await bcrypt.compare(senhaAtual,rows[0].senha))) {
+      await conn.rollback();return mensagem(res,401,'Senha atual incorreta.');
+    }
+    // Notificações sobre perguntas e respostas que deixarão de existir também são apagadas.
+    await conn.execute(`DELETE FROM notificacoes WHERE usuario_id=? OR ator_id=?
+      OR pergunta_id IN (SELECT id FROM perguntas WHERE usuario_id=?)
+      OR resposta_id IN (SELECT id FROM respostas WHERE usuario_id=?)`,
+      [req.usuarioId,req.usuarioId,req.usuarioId,req.usuarioId]);
+    await conn.execute(`DELETE c FROM curtidas c INNER JOIN respostas r ON r.id=c.resposta_id
+      INNER JOIN perguntas p ON p.id=r.pergunta_id
+      WHERE c.usuario_id=? OR r.usuario_id=? OR p.usuario_id=?`,
+      [req.usuarioId,req.usuarioId,req.usuarioId]);
+    await conn.execute(`DELETE FROM salvos WHERE usuario_id=?
+      OR pergunta_id IN (SELECT id FROM perguntas WHERE usuario_id=?)`,[req.usuarioId,req.usuarioId]);
+    await conn.execute(`DELETE FROM respostas WHERE usuario_id=?
+      OR pergunta_id IN (SELECT id FROM perguntas WHERE usuario_id=?)`,[req.usuarioId,req.usuarioId]);
+    await conn.execute('DELETE FROM perguntas WHERE usuario_id=?',[req.usuarioId]);
+    await conn.execute('DELETE FROM usuario_conhecimento WHERE usuario_id=?',[req.usuarioId]);
+    await conn.execute('DELETE FROM fotos_perfil WHERE usuario_id=?',[req.usuarioId]);
+    await conn.execute('DELETE FROM usuarios WHERE id=?',[req.usuarioId]);
+    await conn.commit();res.json({ok:true});
+  } catch(err) {await conn.rollback();throw err;} finally {conn.release();}
 }));
 app.get('/api/usuarios/:id/foto',wrap(async(req,res)=>{
   if (!isId(req.params.id)) return mensagem(res,404,'Foto não encontrada.');
