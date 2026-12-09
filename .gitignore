@@ -45,3 +45,5 @@ app-example
 
 # Backend
 backend/node_modules/
+
+/usuario.sql
