@@ -1,354 +1,72 @@
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-  TextInput,
-  FlatList,
-} from 'react-native';
-
-import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import MenuInferior from '../../../components/MenuInferior';
-import Aviso from '../../../components/Aviso';
-
-type Amigo = {
-  id: string;
-  nome: string;
-};
-
-const amigos: Amigo[] = [
-  { id: '1', nome: 'memel.mf' },
-  { id: '2', nome: 'Jay.pereira' },
-  { id: '3', nome: 'léo_nuernberg' },
-];
-
+import { useRouter } from 'expo-router';
+import { useEureka } from '../../../context/EurekaContext';
+import { cores } from '../../../theme/cores';
+import { TelaEureka, Cabecalho, comuns } from '../../../components/TelaEureka';
+import CardPergunta from '../../../components/CardPergunta';
+import FotoPerfil from '../../../components/FotoPerfil';
+import * as ImagePicker from 'expo-image-picker';
+import AjustarFotoPerfil from '../../../components/AjustarFotoPerfil';
 export default function Perfil() {
-  const router = useRouter();
-  const [nomeUsuario, setNomeUsuario] = useState('Nalu');
-  const [tituloAviso, setTituloAviso] = useState('');
-  const [mensagemAviso, setMensagemAviso] = useState('');
-
-  function editarPerfil() {
-    setTituloAviso('Editar perfil');
-    setMensagemAviso('Você pode alterar o nome de usuário no campo abaixo.');
+  const router=useRouter();const {usuario,sair,salvarFoto,removerFoto,perguntas,pontos,respostasEnviadas,solucoes,salvos}=useEureka();
+  const [alterandoFoto,setAlterandoFoto]=useState(false);
+  const [erroFoto,setErroFoto]=useState('');
+  const [fotoParaAjustar,setFotoParaAjustar]=useState<ImagePicker.ImagePickerAsset|null>(null);
+  const [verTodas,setVerTodas]=useState(false);
+  const minhas=perguntas.filter(p=>p.autorId===usuario?.id);
+  const perguntasVisiveis=verTodas?minhas:minhas.slice(0,2);
+  const nivel=Math.floor(pontos/100)+1;const percentual=(pontos%100);
+  async function escolherFoto() {
+    if (!usuario || alterandoFoto) return;
+    setErroFoto('');
+    try {
+      if (Platform.OS !== 'web') {
+        const permissao=await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permissao.granted) {setErroFoto('Permita o acesso às fotos para escolher uma imagem.');return;}
+      }
+      const resultado=await ImagePicker.launchImageLibraryAsync({
+        mediaTypes:['images'],allowsEditing:false,quality:1,
+      });
+      if(resultado.canceled || !resultado.assets?.length)return;
+      const foto=resultado.assets[0];
+      if(!foto.width || !foto.height)throw new Error('Não foi possível identificar o tamanho da foto.');
+      setFotoParaAjustar(foto);
+    } catch(err){setErroFoto(err instanceof Error ? err.message:'Não foi possível abrir a foto.');}
   }
-
-  function convidarAmigo() {
-    router.push('/(tabs)/principal/convidar');
+  async function confirmarFoto(base64:string) {
+    setAlterandoFoto(true);setErroFoto('');
+    try {await salvarFoto(base64);setFotoParaAjustar(null);}
+    finally {setAlterandoFoto(false);}
   }
-
-  function renderAmigo({ item }: { item: Amigo }) {
-    return (
-      <View style={styles.cardAmigo}>
-        <View style={styles.avatarAmigo}>
-          <Ionicons name="person" size={24} color="#C02CFF" />
-        </View>
-
-        <Text style={styles.nomeAmigo}>{item.nome}</Text>
-      </View>
-    );
+  async function apagarFoto() {
+    if(alterandoFoto)return;
+    setAlterandoFoto(true);setErroFoto('');
+    try {await removerFoto();}
+    catch(err){setErroFoto(err instanceof Error?err.message:'Não foi possível remover a foto.');}
+    finally{setAlterandoFoto(false);}
   }
-
-  const cabecalho = (
-    <>
-      <Text style={styles.logo}>
-        <Text style={styles.logoMoney}>Money</Text>
-        <Text style={styles.logoWay}>Way</Text>
-      </Text>
-
-      <View style={styles.perfilArea}>
-        <View style={styles.mascotePerfilJanela}>
-          <Image
-            source={require('../../../assets/images/mascotelogin.png')}
-            style={styles.mascotePerfilImagem}
-            resizeMode="contain"
-          />
-        </View>
-
-        <View style={styles.avatarPrincipal}>
-          <Ionicons name="person" size={53} color="#6540FF" />
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={styles.editarBotao}
-        onPress={editarPerfil}
-        accessibilityRole="button"
-        accessibilityLabel="Editar perfil"
-      >
-        <Text style={styles.editarTexto}>Editar</Text>
-        <Ionicons name="pencil" size={12} color="#6540FF" />
-      </TouchableOpacity>
-
-      <Text style={styles.rotulo}>Nome de usuário:</Text>
-
-      <TextInput
-        value={nomeUsuario}
-        onChangeText={setNomeUsuario}
-        style={styles.input}
-        placeholder="Nome de usuário"
-        placeholderTextColor="#AAAAAA"
-      />
-
-      <View style={styles.conviteCard}>
-        <View style={styles.conviteTextoArea}>
-          <Text style={styles.conviteTexto}>
-            Convide seus{`\n`}amigos para{`\n`}ganhar +1.500{`\n`}EcoCoins
-          </Text>
-        </View>
-
-        <View style={styles.mascoteConviteJanela}>
-          <Image
-            source={require('../../../assets/images/mascotelogin.png')}
-            style={styles.mascoteConviteImagem}
-            resizeMode="contain"
-          />
-        </View>
-
-        <TouchableOpacity
-          style={styles.botaoConvidar}
-          onPress={convidarAmigo}
-          accessibilityRole="button"
-          accessibilityLabel="Convidar amigo"
-        >
-          <Text style={styles.textoConvidar}>Convidar</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.tituloAmigos}>Seus amigos</Text>
-    </>
-  );
-
-  return (
-    <SafeAreaView style={styles.tela} edges={['top', 'left', 'right']}>
-      <View style={styles.conteudo}>
-        <FlatList
-          data={amigos}
-          keyExtractor={(item) => item.id}
-          renderItem={renderAmigo}
-          ListHeaderComponent={cabecalho}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.lista}
-        />
-
-        <MenuInferior ativo="perfil" />
-      </View>
-
-      <Aviso
-        titulo={tituloAviso}
-        mensagem={mensagemAviso}
-        onFechar={() => setMensagemAviso('')}
-      />
-    </SafeAreaView>
-  );
+  return <TelaEureka><Cabecalho titulo="Meu espaço" subtitulo="Suas descobertas e contribuições para a comunidade."/><View style={styles.banner}><TouchableOpacity accessibilityLabel="Escolher foto de perfil" disabled={alterandoFoto || !usuario} onPress={escolherFoto} style={styles.editarAvatar}>
+      <FotoPerfil nome={usuario?.nome} fotoPerfil={usuario?.fotoPerfil} tamanho={84} />
+      <View style={styles.camera}><Ionicons name="camera" size={17} color={cores.branco}/></View>
+    </TouchableOpacity>
+    {usuario && <View style={styles.fotoBotoes}><TouchableOpacity disabled={alterandoFoto} onPress={escolherFoto}><Text style={styles.fotoTexto}>{alterandoFoto?'Salvando foto...':usuario.fotoPerfil?'Alterar foto':'Adicionar foto'}</Text></TouchableOpacity>{!!usuario.fotoPerfil && <TouchableOpacity disabled={alterandoFoto} onPress={apagarFoto}><Text style={styles.fotoRemover}>Remover</Text></TouchableOpacity>}</View>}
+    {!!erroFoto && <Text style={styles.fotoErro}>{erroFoto}</Text>}<Text style={styles.nome}>{usuario?.nome || 'Visitante'}</Text><Text style={styles.email}>{usuario?.email || 'Faça login para ver seu perfil'}</Text><View style={styles.nivel}><Ionicons name="flash" color={cores.amarelo} size={16}/><Text style={styles.nivelTexto}>Nível {nivel} · {pontos} XP</Text></View><View style={styles.barra}><View style={[styles.progresso,{width:`${percentual}%`}]}/></View><Text style={styles.proximo}>Faltam {100-percentual} XP para o próximo nível</Text></View>
+    <View style={styles.estatisticas}><View style={styles.estat}><Text style={styles.valor}>{minhas.length}</Text><Text style={styles.rotulo}>Perguntas</Text></View><View style={styles.estat}><Text style={styles.valor}>{respostasEnviadas}</Text><Text style={styles.rotulo}>Respostas</Text></View><View style={styles.estat}><Text style={styles.valor}>{solucoes}</Text><Text style={styles.rotulo}>Soluções</Text></View></View>
+    <TouchableOpacity style={styles.atalho} onPress={()=>router.push('/(tabs)/principal/salvos')}><View style={styles.atalhoIcone}><Ionicons name="bookmark-outline" color={cores.amareloEscuro} size={22}/></View><View style={{flex:1}}><Text style={styles.atalhoTitulo}>Minhas perguntas salvas</Text><Text style={styles.atalhoTexto}>{salvos.length} itens · revise depois</Text></View><Ionicons name="chevron-forward" color={cores.secundario} size={20}/></TouchableOpacity>
+    <TouchableOpacity style={styles.atalho} onPress={()=>router.push('/(tabs)/principal/editar-perfil')} accessibilityRole="button" accessibilityLabel="Editar perfil e configurações da conta">
+      <View style={[styles.atalhoIcone,{backgroundColor:cores.azulClaro}]}><Ionicons name="create-outline" color={cores.azulEscuro} size={22}/></View>
+      <View style={{flex:1}}><Text style={styles.atalhoTitulo}>Editar meu perfil</Text><Text style={styles.atalhoTexto}>Nome, e-mail, senha e configurações da conta</Text></View>
+      <Ionicons name="chevron-forward" color={cores.secundario} size={20}/>
+    </TouchableOpacity>
+    <Text style={[comuns.titulo,{marginTop:22,marginBottom:12}]}>Minhas perguntas</Text>{minhas.length?perguntasVisiveis.map(p=><CardPergunta pergunta={p} key={p.id}/>):<View style={comuns.cartao}><Text style={comuns.texto}>Você ainda não publicou perguntas. Seu próximo aprendizado pode começar agora!</Text><TouchableOpacity style={[comuns.botao,{marginTop:13}]} onPress={()=>router.push('/(tabs)/principal/perguntar')}><Text style={comuns.botaoTexto}>Fazer minha primeira pergunta</Text></TouchableOpacity></View>}
+    {minhas.length>2&&<TouchableOpacity style={styles.verMais} onPress={()=>setVerTodas(!verTodas)} accessibilityLabel={verTodas?'Ver menos perguntas':'Ver mais perguntas'}>
+      <Text style={styles.verMaisTexto}>{verTodas?'Ver menos':`Ver mais (${minhas.length-2})`}</Text>
+      <Ionicons name={verTodas?'chevron-up':'chevron-down'} size={17} color={cores.azulEscuro}/>
+    </TouchableOpacity>}
+    <TouchableOpacity style={styles.sair} onPress={()=>{sair();router.replace('/(tabs)/abertura');}}><Ionicons name="log-out-outline" color={cores.vermelho} size={19}/><Text style={styles.sairTexto}>Sair da conta</Text></TouchableOpacity>
+    {fotoParaAjustar&&<AjustarFotoPerfil imagem={fotoParaAjustar} onCancelar={()=>setFotoParaAjustar(null)} onSalvar={confirmarFoto}/>}
+  </TelaEureka>;
 }
-
-const styles = StyleSheet.create({
-  tela: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-
-  conteudo: {
-    flex: 1,
-    width: '100%',
-    maxWidth: 600,
-    alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-
-  lista: {
-    paddingHorizontal: 22,
-    paddingTop: 16,
-    paddingBottom: 18,
-  },
-
-  logo: {
-    fontSize: 29,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 2,
-  },
-
-  logoMoney: {
-    color: '#5417FF',
-  },
-
-  logoWay: {
-    color: '#146BFF',
-  },
-
-  perfilArea: {
-    height: 118,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    marginTop: 2,
-  },
-
-  mascotePerfilJanela: {
-    position: 'absolute',
-    width: 104,
-    height: 88,
-    left: '50%',
-    marginLeft: -112,
-    top: 2,
-    overflow: 'hidden',
-  },
-
-  mascotePerfilImagem: {
-    position: 'absolute',
-    width: 145,
-    height: 109,
-    left: -19,
-    top: -28,
-  },
-
-  avatarPrincipal: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: '#F1EDFF',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 25,
-  },
-
-  editarBotao: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 28,
-    marginBottom: 4,
-  },
-
-  editarTexto: {
-    color: '#777777',
-    fontSize: 11,
-    marginRight: 2,
-  },
-
-  rotulo: {
-    color: '#777777',
-    fontSize: 11,
-    marginTop: 4,
-    marginBottom: 7,
-  },
-
-  input: {
-    height: 42,
-    width: '100%',
-    backgroundColor: '#F8F6FF',
-    borderWidth: 1.5,
-    borderColor: '#E3DCFF',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    color: '#666666',
-    fontSize: 12,
-    marginBottom: 15,
-  },
-
-  conviteCard: {
-    minHeight: 90,
-    width: '100%',
-    borderRadius: 12,
-    backgroundColor: '#5E2BFF',
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    marginBottom: 16,
-  },
-
-  conviteTextoArea: {
-    width: '42%',
-    zIndex: 2,
-  },
-
-  conviteTexto: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: 'bold',
-  },
-
-  mascoteConviteJanela: {
-    position: 'absolute',
-    width: 92,
-    height: 78,
-    left: '50%',
-    marginLeft: -50,
-    bottom: 0,
-    overflow: 'hidden',
-  },
-
-  mascoteConviteImagem: {
-    position: 'absolute',
-    width: 126,
-    height: 95,
-    left: -17,
-    top: -25,
-  },
-
-  botaoConvidar: {
-    marginLeft: 'auto',
-    minWidth: 76,
-    height: 31,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    zIndex: 2,
-  },
-
-  textoConvidar: {
-    color: '#6540FF',
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-
-  tituloAmigos: {
-    color: '#6540FF',
-    fontSize: 12,
-    fontWeight: 'bold',
-    marginBottom: 7,
-  },
-
-  cardAmigo: {
-    minHeight: 45,
-    width: '100%',
-    borderWidth: 1.5,
-    borderColor: '#E3DCFF',
-    borderRadius: 12,
-    backgroundColor: '#F9F7FF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    marginBottom: 8,
-  },
-
-  avatarAmigo: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E9B8FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-
-  nomeAmigo: {
-    color: '#6540FF',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-});
+const styles=StyleSheet.create({editarAvatar:{position:'relative',padding:2},camera:{position:'absolute',right:0,bottom:0,backgroundColor:cores.azulEscuro,borderRadius:15,width:29,height:29,alignItems:'center',justifyContent:'center'},fotoBotoes:{flexDirection:'row',alignItems:'center',gap:20,marginTop:13},fotoTexto:{color:'#DBEAFE',fontSize:12,fontWeight:'800'},fotoRemover:{color:'#F4C0C5',fontSize:12,fontWeight:'700'},fotoErro:{color:'#FFC8C8',marginTop:9,fontSize:12,textAlign:'center'},banner:{backgroundColor:cores.navy,borderRadius:21,padding:25,alignItems:'center'},avatar:{width:72,height:72,borderRadius:25,backgroundColor:cores.azulClaro,alignItems:'center',justifyContent:'center'},avatarTexto:{fontSize:32,color:cores.azulEscuro,fontWeight:'900'},nome:{color:cores.branco,fontSize:21,fontWeight:'900',marginTop:13},email:{color:'#A7BAC8',fontSize:12,marginTop:5},nivel:{flexDirection:'row',alignItems:'center',gap:5,marginTop:17},nivelTexto:{color:cores.branco,fontSize:12,fontWeight:'800'},barra:{width:'100%',height:9,backgroundColor:'#314256',borderRadius:10,marginTop:14,overflow:'hidden'},progresso:{height:'100%',backgroundColor:cores.amarelo,borderRadius:10},proximo:{color:'#B4C6D0',fontSize:10,marginTop:8},estatisticas:{flexDirection:'row',gap:9,marginTop:12},estat:{flex:1,alignItems:'center',padding:14,borderRadius:15,backgroundColor:cores.branco},valor:{fontSize:22,color:cores.navy,fontWeight:'900'},rotulo:{color:cores.secundario,fontSize:11,marginTop:4},atalho:{flexDirection:'row',gap:13,alignItems:'center',padding:15,backgroundColor:cores.branco,borderRadius:15,marginTop:15},atalhoIcone:{width:41,height:41,backgroundColor:cores.amareloClaro,borderRadius:13,alignItems:'center',justifyContent:'center'},atalhoTitulo:{color:cores.navy,fontSize:13,fontWeight:'800'},atalhoTexto:{fontSize:11,color:cores.secundario,marginTop:3},verMais:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,padding:12,marginTop:2,backgroundColor:cores.branco,borderRadius:12},verMaisTexto:{color:cores.azulEscuro,fontSize:13,fontWeight:'800'},sair:{flexDirection:'row',gap:7,alignItems:'center',justifyContent:'center',marginTop:14,marginBottom:12,padding:14},sairTexto:{color:cores.vermelho,fontSize:13,fontWeight:'800'}});

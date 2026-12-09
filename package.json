@@ -1,11 +1,10 @@
 {
-  "name": "moneyway",
+  "name": "eureka",
   "main": "expo-router/entry",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "scripts": {
     "start": "expo start",
     "start:tunnel": "expo start --tunnel",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
@@ -38,7 +37,9 @@
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.5.1"
+    "react-native-worklets": "0.5.1",
+    "expo-image-picker": "~17.0.10",
+    "expo-image-manipulator": "~14.0.8"
   },
   "devDependencies": {
     "@babel/helper-validator-identifier": "^8.0.6",

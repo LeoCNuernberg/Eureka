@@ -1,46 +1,28 @@
-// Configuração base da API
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://sua-api.com/api";
-const API_TOKEN = process.env.EXPO_PUBLIC_API_TOKEN || "";
+// URL publica do backend: nunca coloque a senha do MySQL aqui.
+const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
-/**
- * Função utilitária genérica para chamadas HTTP com autenticação Bearer
- */
-export async function apiRequest<T = any>(
-    endpoint: string,
-    options: RequestInit = {}
-): Promise<T> {
-    const url = `${API_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
-
-    const headers: HeadersInit = {
-        "Content-Type": "application/json",
-        ...(API_TOKEN ? { Authorization: `Bearer ${API_TOKEN}` } : {}),
-        ...options.headers,
-    };
-
-    const response = await fetch(url, {
-        ...options,
-        headers,
+export async function api<T>(rota: string, opcoes: RequestInit = {}, token?: string | null): Promise<T> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${BASE_URL}/api${rota}`, {
+      ...opcoes,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...opcoes.headers,
+      },
     });
-
-    if (!response.ok) {
-        let errorMessage = `Erro HTTP ${response.status}: ${response.statusText}`;
-        try {
-            const errorBody = await response.json();
-            if (errorBody && errorBody.message) {
-                errorMessage = errorBody.message;
-            }
-        } catch (_) {
-            // Se o corpo não for JSON, mantém a mensagem padrão
-        }
-        throw new Error(errorMessage);
-    }
-
-    // Se a resposta não tiver conteúdo (ex: 204 No Content), retorna null
-    if (response.status === 204) {
-        return null as T;
-    }
-
-    return response.json();
+  } catch {
+    throw new Error(`Não foi possível acessar o servidor (${BASE_URL}). Verifique se a API está rodando e se o IP está correto.`);
+  }
+  let dados: any = {};
+  try { dados = await resposta.json(); } catch { /* resposta vazia */ }
+  if (!resposta.ok) throw new Error(dados.erro || `Erro do servidor (${resposta.status}).`);
+  return dados as T;
 }
 
-export { API_URL, API_TOKEN };
+// Constrói a URL da foto servida pela API, inclusive no Expo Go com IP local.
+export function imagemUrl(caminho?: string | null): string | null {
+  if (!caminho) return null;
+  return caminho.startsWith('/') ? `${BASE_URL}${caminho}` : caminho;
+}
